@@ -6,12 +6,12 @@ pipeline {
 
         stage('Checkout') {
             steps {
-                echo '开始拉取代码'
+                echo '拉取测试项目'
                 checkout scm
             }
         }
 
-        stage('Build Docker Image') {
+        stage('Build') {
             steps {
                 echo '构建 Python 测试镜像'
 
@@ -22,47 +22,58 @@ pipeline {
             }
         }
 
-        stage('Run Pytest') {
+        stage('Pytest') {
             steps {
-                script {
-                    sh '''
-                        mkdir -p reports
+                sh '''
+                    rm -rf reports
+                    mkdir -p reports
 
-                        set +e
+                    docker run \
+                        --name pytest-${BUILD_NUMBER} \
+                        pytest-demo:${BUILD_NUMBER}
 
-                        docker run \
-                            --name pytest-${BUILD_NUMBER} \
-                            pytest-demo:${BUILD_NUMBER}
+                    TEST_STATUS=$?
 
-                        TEST_STATUS=$?
+                    docker cp \
+                        pytest-${BUILD_NUMBER}:/app/reports/. \
+                        reports/
 
-                        docker cp \
-                            pytest-${BUILD_NUMBER}:/app/reports/. \
-                            reports/
+                    docker rm pytest-${BUILD_NUMBER}
 
-                        docker rm pytest-${BUILD_NUMBER}
-
-                        exit $TEST_STATUS
-                    '''
-                }
+                    exit $TEST_STATUS
+                '''
             }
         }
     }
 
     post {
         always {
-            junit allowEmptyResults: true,
-                  testResults: 'reports/junit.xml'
+            script {
+                if (fileExists('reports/junit.xml')) {
+                    junit(
+                        allowEmptyResults: true,
+                        testResults: 'reports/junit.xml'
+                    )
+                }
 
-            echo '自动化测试执行结束'
+                if (fileExists('reports/allure-results')) {
+                    allure([
+                        includeProperties: false,
+                        jdk: '',
+                        results: [[
+                            path: 'reports/allure-results'
+                        ]]
+                    ])
+                }
+            }
         }
 
         success {
-            echo '所有测试通过'
+            echo '测试执行成功'
         }
 
         failure {
-            echo '自动化测试失败'
+            echo '测试执行失败'
         }
     }
 }
