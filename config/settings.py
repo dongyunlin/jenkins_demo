@@ -1,6 +1,7 @@
 
 from typing import Literal
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -11,6 +12,12 @@ class Settings(BaseSettings):
         case_sensitive=False,
         extra="ignore",
     )
+
+    api_token: SecretStr
+
+    db_username: str
+
+    db_password: SecretStr
 
     env: Literal["dev", "test", "staging"] = "test"
 
