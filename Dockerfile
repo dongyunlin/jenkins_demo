@@ -10,4 +10,4 @@ COPY . .
 
 RUN mkdir -p reports
 
-CMD ["pytest"]
+CMD ["sh", "-c", "if [ -n \"$TEST_MARK\" ]; then pytest -m \"$TEST_MARK\"; else pytest; fi"]
